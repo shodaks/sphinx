@@ -8,7 +8,7 @@ import typing
 from types import NoneType
 from typing import TYPE_CHECKING, NamedTuple, cast
 
-from docutils import nodes
+from docutils import nodes, utils
 from docutils.parsers.rst import directives
 
 from sphinx import addnodes
@@ -572,11 +572,7 @@ class PyXRefRole(XRefRole):
             target = target.lstrip('~')  # only has a meaning for the title
             # if the first character is a tilde, don't display the module/class
             # parts of the contents
-            if title[0:1] == '~':
-                title = title[1:]
-                dot = title.rfind('.')
-                if dot != -1:
-                    title = title[dot + 1 :]
+            title = self.tild_treatment(title)
         # if the first character is a dot, search more specific namespaces first
         # else search builtins first
         if target[0:1] == '.':
@@ -584,7 +580,24 @@ class PyXRefRole(XRefRole):
             refnode['refspecific'] = True
         return title, target
 
+    def tild_treatment(self, text):
+        if text[0:1] == '~':
+            text = text[1:]
+            dot = text.rfind('.')
+            if dot != -1:
+                text = text[dot + 1 :]
+        return text
+    
+    def create_non_xref_node(self) -> tuple[list[Node], list[system_message]]:
+        text = utils.unescape(self.text[1:])
+        if self.fix_parens:
+            self.has_explicit_title = False  # treat as implicit
+            text, _target = self.update_title_and_target(text, '')
 
+        text = self.tild_treatment(text)
+        node = self.innernodeclass(self.rawtext, text, classes=self.classes)
+        return self.result_nodes(self.inliner.document, self.env, node, is_ref=False)
+    
 class _PyDecoXRefRole(PyXRefRole):
     def process_link(
         self,
