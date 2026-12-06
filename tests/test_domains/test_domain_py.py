@@ -1815,6 +1815,22 @@ def test_deco_role(app):
     assert doctree.astext() == '\n\n\n\n@bar'
 
 
+@pytest.mark.sphinx('html', testroot='_blank')
+def test_disabled_docref_with_tilde(app: SphinxTestApp) -> None:
+    text = '\n:py:class:`index.test`\n:py:class:`!~index.test`\n'
+    doctree = restructuredtext.parse(app, text)
+    assert doctree.astext() == 'index.test\ntest'
+    assert_node(
+            doctree,
+            (
+                [
+                    nodes.paragraph,
+                    ([pending_xref, nodes.literal, 'index.test'], '\n', [nodes.literal, 'test']),
+                ],
+            ),
+        )
+
+
 def test_pytype_canonical(app):
     text = """\
 .. py:type:: A
